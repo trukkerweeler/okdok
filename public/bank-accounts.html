@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="Bank accounts, ledger balances, and statement reconciliation."
+    />
+    <meta name="author" content="OKDOK Accounting" />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Abel&family=Tapestry&display=swap"
+    />
+    <link
+      rel="stylesheet"
+      href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css"
+    />
+    <link rel="stylesheet" href="/css/styles.css" />
+    <link rel="icon" href="images/okdok.png" />
+    <title>Bank Accounts - Accounting</title>
+    <style>
+      .bank-page {
+        background-color: #f8f9fa;
+      }
+
+      .bank-container {
+        max-width: 1100px;
+        margin: 0 auto;
+        padding: 20px;
+        display: grid;
+        gap: 20px;
+      }
+
+      .panel {
+        background: white;
+        border-radius: 8px;
+        padding: 20px;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+      }
+
+      .panel h5 {
+        margin: 0 0 12px;
+        font-size: 14px;
+        font-weight: 700;
+        text-transform: uppercase;
+      }
+
+      .trust-summary {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 12px;
+      }
+
+      .summary-card {
+        padding: 12px;
+        background: #f8f9fa;
+        border-radius: 6px;
+        text-align: center;
+      }
+
+      .summary-card .label {
+        font-size: 11px;
+        font-weight: 700;
+        color: #666;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+      }
+
+      .summary-card .value {
+        margin-top: 4px;
+        font-family: "Courier New", monospace;
+        font-size: 18px;
+        font-weight: 700;
+      }
+
+      .bank-table {
+        width: 100%;
+        font-size: 13px;
+        border-collapse: collapse;
+      }
+
+      .bank-table th {
+        padding: 8px 10px;
+        background: #f8f9fa;
+        color: #888;
+        font-size: 11px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        text-align: left;
+      }
+
+      .bank-table td {
+        padding: 10px;
+        border-bottom: 1px solid #f0f0f0;
+        vertical-align: middle;
+      }
+
+      .num {
+        font-family: "Courier New", monospace;
+        text-align: right !important;
+        white-space: nowrap;
+      }
+
+      .badge-type {
+        display: inline-block;
+        padding: 2px 6px;
+        border-radius: 3px;
+        font-size: 10px;
+        font-weight: 700;
+        text-transform: uppercase;
+      }
+
+      .badge-trust {
+        background: #d1ecf1;
+        color: #0c5460;
+      }
+
+      .badge-operating {
+        background: #e2e3e5;
+        color: #383d41;
+      }
+
+      .diff-ok {
+        color: #155724;
+        font-weight: 700;
+      }
+
+      .diff-bad {
+        color: #c33;
+        font-weight: 700;
+      }
+
+      .recon-form {
+        display: grid;
+        grid-template-columns: 1fr 1fr 1fr 2fr auto;
+        gap: 10px;
+        align-items: end;
+      }
+
+      .recon-form label {
+        display: block;
+        margin-bottom: 4px;
+        font-size: 12px;
+        font-weight: 600;
+        color: #666;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+      }
+
+      .success-message {
+        background: #d4edda;
+        color: #155724;
+        padding: 8px 12px;
+        border-radius: 4px;
+        font-size: 12px;
+        margin-bottom: 10px;
+      }
+
+      .error-message {
+        background: #f8d7da;
+        color: #721c24;
+        padding: 8px 12px;
+        border-radius: 4px;
+        font-size: 12px;
+        margin-bottom: 10px;
+      }
+
+      .empty-note {
+        padding: 20px;
+        text-align: center;
+        color: #999;
+        font-size: 13px;
+      }
+
+      .help-text {
+        margin-top: 10px;
+        color: #777;
+        font-size: 12px;
+        line-height: 1.4;
+      }
+
+      @media (max-width: 900px) {
+        .trust-summary,
+        .recon-form {
+          grid-template-columns: 1fr;
+        }
+
+        .bank-container {
+          padding: 12px;
+        }
+      }
+    </style>
+  </head>
+  <body class="bank-page">
+    <header id="header"></header>
+
+    <div class="container-fluid" style="padding: 15px 15px 1px 15px">
+      <div class="d-flex justify-content-between align-items-center">
+        <div>
+          <h1 class="h3 mb-0" style="display: inline">Bank Accounts</h1>
+          <span style="margin-left: 10px; font-size: 12px; color: #888"
+            >Ledger balances &amp; statement reconciliation</span
+          >
+        </div>
+        <button
+          class="btn btn-sm btn-outline-secondary"
+          id="refreshBtn"
+          title="Refresh"
+        >
+          🔄 Refresh
+        </button>
+      </div>
+    </div>
+
+    <div class="bank-container">
+      <div id="messageContainer"></div>
+
+      <div class="panel">
+        <h5>Trust funds</h5>
+        <div class="trust-summary">
+          <div class="summary-card">
+            <div class="label">Trust accounts (ledger)</div>
+            <div class="value" id="trustTotal">—</div>
+          </div>
+          <div class="summary-card">
+            <div class="label">Security deposits owed</div>
+            <div class="value" id="depositsHeld">—</div>
+          </div>
+          <div class="summary-card">
+            <div class="label">Other trust funds</div>
+            <div class="value" id="otherTrust">—</div>
+          </div>
+        </div>
+        <p class="help-text">
+          Trust ledger balance must always cover the security deposits owed.
+          Other trust funds are owner money (rent collected less expenses and
+          distributions).
+        </p>
+      </div>
+
+      <div class="panel">
+        <h5>Accounts</h5>
+        <div style="overflow-x: auto">
+          <table class="bank-table">
+            <thead>
+              <tr>
+                <th>Account</th>
+                <th>Type</th>
+                <th class="num">Ledger balance</th>
+                <th>Last reconciled</th>
+                <th class="num">Statement</th>
+                <th class="num">Difference</th>
+              </tr>
+            </thead>
+            <tbody id="accountRows"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h5>Reconcile to a statement</h5>
+        <form id="reconForm" class="recon-form">
+          <div>
+            <label for="reconAccount">Account</label>
+            <select id="reconAccount" class="form-select" required></select>
+          </div>
+          <div>
+            <label for="reconDate">Statement date</label>
+            <input type="date" id="reconDate" class="form-control" required />
+          </div>
+          <div>
+            <label for="reconBalance">Statement balance</label>
+            <input
+              type="number"
+              id="reconBalance"
+              class="form-control"
+              step="0.01"
+              placeholder="0.00"
+              required
+              autocomplete="off"
+            />
+          </div>
+          <div>
+            <label for="reconNotes">Notes</label>
+            <input
+              type="text"
+              id="reconNotes"
+              class="form-control"
+              maxlength="500"
+              placeholder="Optional"
+            />
+          </div>
+          <button type="submit" class="btn btn-primary" id="reconBtn">
+            Save
+          </button>
+        </form>
+        <p class="help-text">
+          The ledger balance is calculated as of the statement date. A
+          difference other than $0.00 means an entry is missing, duplicated, or
+          dated differently from the bank.
+        </p>
+      </div>
+
+      <div class="panel">
+        <h5>Reconciliation history</h5>
+        <div style="overflow-x: auto">
+          <table class="bank-table">
+            <thead>
+              <tr>
+                <th>Account</th>
+                <th>Statement date</th>
+                <th class="num">Statement</th>
+                <th class="num">Ledger</th>
+                <th class="num">Difference</th>
+                <th>Notes</th>
+              </tr>
+            </thead>
+            <tbody id="historyRows"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <footer
+      id="footer"
+      style="padding: 20px; text-align: center; font-size: 12px; color: #888"
+    ></footer>
+
+    <script type="module" src="/js/bank-accounts.mjs"></script>
+  </body>
+</html>

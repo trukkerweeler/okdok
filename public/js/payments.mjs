@@ -92,6 +92,17 @@ function setupEventListeners() {
     });
   }
 
+  const editPaymentDialog = document.getElementById("editPaymentDialog");
+  document
+    .getElementById("closeEditPaymentBtn")
+    ?.addEventListener("click", () => editPaymentDialog?.close());
+  document
+    .getElementById("editPaymentForm")
+    ?.addEventListener("submit", saveEditedPayment);
+  editPaymentDialog?.addEventListener("click", (e) => {
+    if (e.target === editPaymentDialog) editPaymentDialog.close();
+  });
+
   // Add Scan dialog
   const addScanDialog = document.getElementById("addScanDialog");
   document
@@ -430,7 +441,9 @@ function displayPayments() {
 
       return `
         <tr>
-          <td><strong>${escapeHtml(payment.invoice_number)}</strong></td>
+          <td>
+            <a href="#" class="edit-payment-link fw-bold text-decoration-none" data-id="${payment.id}" title="Edit invoice and payment details">${escapeHtml(payment.invoice_number)}</a>
+          </td>
           <td>
             <div><strong>${escapeHtml(payment.tenant_name || "—")}</strong></div>
             <div class="text-muted small">${escapeHtml(payment.property_address || "—")}</div>
@@ -454,6 +467,13 @@ function displayPayments() {
       `;
     })
     .join("");
+
+  tbody.querySelectorAll(".edit-payment-link").forEach((link) => {
+    link.addEventListener("click", (e) => {
+      e.preventDefault();
+      openEditPaymentDialog(parseInt(e.currentTarget.dataset.id));
+    });
+  });
 
   tbody.querySelectorAll(".attachments-btn").forEach((btn) => {
     btn.addEventListener("click", (e) => {
@@ -693,6 +713,95 @@ async function deletePayment(paymentId) {
   } catch (error) {
     console.error("Error deleting payment:", error);
     alert(`Error: ${error.message}`);
+  }
+}
+
+function setSelectValue(select, value) {
+  if (!select) return;
+  if (
+    value &&
+    ![...select.options].some((option) => option.value === value)
+  ) {
+    select.add(new Option(value, value));
+  }
+  select.value = value || "";
+}
+
+function openEditPaymentDialog(paymentId) {
+  const dialog = document.getElementById("editPaymentDialog");
+  const payment = payments.find((item) => item.id === paymentId);
+  if (!dialog || !payment) return;
+
+  document.getElementById("editPaymentId").value = payment.id;
+  document.getElementById("editInvoiceNumber").value =
+    payment.invoice_number || "";
+  setSelectValue(
+    document.getElementById("editInvoiceType"),
+    payment.invoice_type || "",
+  );
+  document.getElementById("editPaymentDate").value =
+    payment.payment_date?.slice(0, 10) || "";
+  document.getElementById("editPaymentAmount").value = Number(
+    payment.amount_paid,
+  ).toFixed(2);
+  setSelectValue(
+    document.getElementById("editPaymentMethod"),
+    payment.payment_method || "",
+  );
+  document.getElementById("editPaymentReference").value =
+    payment.reference_number || "";
+  document.getElementById("editPaymentNotes").value = payment.notes || "";
+  dialog.showModal();
+}
+
+async function saveEditedPayment(event) {
+  event.preventDefault();
+  const paymentId = Number(document.getElementById("editPaymentId").value);
+  const saveButton = document.getElementById("saveEditPaymentBtn");
+  const originalButtonText = saveButton.innerHTML;
+  saveButton.disabled = true;
+  saveButton.textContent = "Saving...";
+
+  try {
+    const response = await fetch(`${paymentsUrl}/${paymentId}/editor`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        invoice_number: document
+          .getElementById("editInvoiceNumber")
+          .value.trim(),
+        invoice_type:
+          document.getElementById("editInvoiceType").value || null,
+        payment_date: document.getElementById("editPaymentDate").value,
+        amount_paid: Number(
+          document.getElementById("editPaymentAmount").value,
+        ),
+        payment_method:
+          document.getElementById("editPaymentMethod").value || null,
+        reference_number:
+          document
+            .getElementById("editPaymentReference")
+            .value.trim() || null,
+        notes:
+          document.getElementById("editPaymentNotes").value.trim() || null,
+      }),
+      credentials: "include",
+    });
+
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({}));
+      throw new Error(error.error || "Failed to update payment");
+    }
+
+    document.getElementById("editPaymentDialog").close();
+    await loadReferenceData();
+    await loadPaymentsData();
+  } catch (error) {
+    console.error("Error updating payment:", error);
+    alert(`Error: ${error.message}`);
+  } finally {
+    saveButton.disabled = false;
+    saveButton.innerHTML = originalButtonText;
   }
 }
 

@@ -140,6 +140,117 @@ function setupForm() {
   document
     .getElementById("journalForm")
     .addEventListener("submit", submitJournalEntry);
+
+  document
+    .getElementById("prepareOwnerAdvanceBtn")
+    .addEventListener("click", prepareOwnerAdvance);
+  document
+    .getElementById("prepareAdvanceOffsetBtn")
+    .addEventListener("click", prepareAdvanceOffset);
+  document
+    .getElementById("prepareCardExpenseBtn")
+    .addEventListener("click", prepareCardExpense);
+  document
+    .getElementById("prepareCardReimburseBtn")
+    .addEventListener("click", prepareCardReimburse);
+}
+
+const DEFAULT_TRUST = "@default-trust";
+const CARD_LIABILITY = "Due to Owner (Personal Card)";
+
+function findTemplateAccount(name) {
+  if (!name) return null;
+  if (name === DEFAULT_TRUST) {
+    return accounts
+      .filter((account) => account.type === "trust_cash")
+      .sort((a, b) => a.id - b.id)[0];
+  }
+  return accounts.find((account) => account.name === name);
+}
+
+// A null account name leaves that side blank for the user to choose
+function selectTemplateAccounts(debitName, creditName) {
+  const debitAccount = findTemplateAccount(debitName);
+  const creditAccount = findTemplateAccount(creditName);
+
+  if ((debitName && !debitAccount) || (creditName && !creditAccount)) {
+    const missing = [
+      debitName && !debitAccount ? debitName : null,
+      creditName && !creditAccount ? creditName : null,
+    ]
+      .filter(Boolean)
+      .join(" and ");
+    showMessage(
+      `Missing account: ${missing}. Run the account seed first.`,
+      "error",
+    );
+    return false;
+  }
+
+  document.getElementById("debitAccount").value = debitAccount?.id ?? "";
+  document.getElementById("creditAccount").value = creditAccount?.id ?? "";
+  return true;
+}
+
+function prepareCardExpense() {
+  if (!selectTemplateAccounts("PM Operating Expense", CARD_LIABILITY)) {
+    return;
+  }
+
+  document.getElementById("entryMemo").value =
+    "Paid with personal card (e.g. attorney fee) — reimburse from operating";
+  showMessage(
+    "Card-paid expense loaded. For a landlord expense, change the debit to Owner Expense and select the owner/property.",
+    "success",
+  );
+  document.getElementById("entryAmount").focus();
+}
+
+function prepareCardReimburse() {
+  if (!selectTemplateAccounts(CARD_LIABILITY, null)) {
+    return;
+  }
+
+  document.getElementById("entryMemo").value =
+    "Reimbursed personal card for business expense";
+  showMessage(
+    "Reimbursement loaded. Choose the bank account you paid from as the credit account.",
+    "success",
+  );
+  document.getElementById("creditAccount").focus();
+}
+
+function prepareOwnerAdvance() {
+  if (!selectTemplateAccounts("Owner Advance Receivable", DEFAULT_TRUST)) {
+    return;
+  }
+
+  document.getElementById("entryMemo").value =
+    "Advance paid to owner from tenant security deposit; to be repaid/offset when rent is received";
+  showMessage(
+    "Owner advance template loaded. Select the owner/property, enter $500, and confirm before posting.",
+    "success",
+  );
+  document.getElementById("entryAmount").focus();
+}
+
+function prepareAdvanceOffset() {
+  if (
+    !selectTemplateAccounts(
+      "Owner Equity",
+      "Owner Advance Receivable",
+    )
+  ) {
+    return;
+  }
+
+  document.getElementById("entryMemo").value =
+    "Owner advance cleared against collected rent proceeds";
+  showMessage(
+    "Advance-offset template loaded. Confirm the rent receipt is posted, enter the recovered amount, and post.",
+    "success",
+  );
+  document.getElementById("entryAmount").focus();
 }
 
 async function submitJournalEntry(e) {

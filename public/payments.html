@@ -227,6 +227,128 @@
         </form>
       </dialog>
 
+      <!-- Edit Invoice Payment Dialog -->
+      <dialog id="editPaymentDialog" class="dialog p-0">
+        <div class="dialog-header p-3 border-bottom">
+          <h2 class="h5 mb-0">Edit Invoice Payment</h2>
+        </div>
+        <form id="editPaymentForm" class="form p-3">
+          <input type="hidden" id="editPaymentId" />
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label for="editInvoiceNumber" class="form-label required"
+                >Invoice #</label
+              >
+              <input
+                type="text"
+                id="editInvoiceNumber"
+                name="invoice_number"
+                required
+                class="form-control"
+              />
+            </div>
+            <div class="col-md-6">
+              <label for="editInvoiceType" class="form-label">Type</label>
+              <select
+                id="editInvoiceType"
+                name="invoice_type"
+                class="form-control"
+              >
+                <option value="">Select type...</option>
+                <option value="Rent">Rent</option>
+                <option value="Deposit">Deposit</option>
+                <option value="Expense">Expense</option>
+                <option value="Adjustment">Adjustment</option>
+                <option value="Credit">Credit</option>
+                <option value="Owner Transfer">Owner Transfer</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
+            <div class="col-md-6">
+              <label for="editPaymentDate" class="form-label required"
+                >Payment Date</label
+              >
+              <input
+                type="date"
+                id="editPaymentDate"
+                name="payment_date"
+                required
+                class="form-control"
+              />
+            </div>
+            <div class="col-md-6">
+              <label for="editPaymentAmount" class="form-label required"
+                >Amount Paid</label
+              >
+              <input
+                type="number"
+                id="editPaymentAmount"
+                name="amount_paid"
+                required
+                min="0.01"
+                step="0.01"
+                class="form-control"
+              />
+            </div>
+            <div class="col-md-6">
+              <label for="editPaymentMethod" class="form-label"
+                >Payment Method</label
+              >
+              <select
+                id="editPaymentMethod"
+                name="payment_method"
+                class="form-control"
+              >
+                <option value="">Select method...</option>
+                <option value="Check">Check</option>
+                <option value="ACH">ACH Transfer</option>
+                <option value="Cash">Cash</option>
+                <option value="Credit Card">Credit Card</option>
+                <option value="Wire Transfer">Wire Transfer</option>
+                <option value="Online Payment">Online Payment</option>
+                <option value="CashApp">CashApp</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
+            <div class="col-md-6">
+              <label for="editPaymentReference" class="form-label"
+                >Reference #</label
+              >
+              <input
+                type="text"
+                id="editPaymentReference"
+                name="reference_number"
+                placeholder="Check #, confirmation #, etc."
+                class="form-control"
+              />
+            </div>
+            <div class="col-12">
+              <label for="editPaymentNotes" class="form-label">Notes</label>
+              <textarea
+                id="editPaymentNotes"
+                name="notes"
+                rows="3"
+                class="form-control"
+              ></textarea>
+            </div>
+          </div>
+          <div class="dialog-actions d-flex gap-2 justify-content-end mt-3">
+            <button id="saveEditPaymentBtn" type="submit" class="btn btn-primary">
+              <span class="btn-icon">✓</span>
+              Save Changes
+            </button>
+            <button
+              type="button"
+              id="closeEditPaymentBtn"
+              class="btn btn-secondary"
+            >
+              <span class="btn-icon">✕</span>
+              Cancel
+            </button>
+          </div>
+        </form>
+      </dialog>
+
       <!-- Attachments & Details Dialog -->
       <dialog id="addScanDialog" class="dialog p-0">
         <div class="dialog-header p-3 border-bottom">

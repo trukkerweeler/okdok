@@ -130,8 +130,7 @@ const seedSampleData = async () => {
     // Get Required Accounts
     // ===================================================
     console.log("\nFetching system accounts...");
-    const trustAccount =
-      await accountRepository.getByName("Trust Cash Account");
+    const trustAccount = await accountRepository.getDefaultTrust();
     const rentIncomeAccount = await accountRepository.getByName("Rent Income");
     const ownerExpenseAccount =
       await accountRepository.getByName("Owner Expense");

@@ -132,7 +132,7 @@ const ledgerService = {
 
     // For asset and expense accounts: debits increase, credits decrease
     // For liability, equity, and income accounts: credits increase, debits decrease
-    const assetTypes = ["trust_cash", "operating_cash"];
+    const assetTypes = ["trust_cash", "operating_cash", "asset"];
     const liabilityTypes = ["liability"];
     const incomeTypes = ["income"];
     const expenseTypes = ["expense"];

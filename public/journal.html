@@ -42,6 +42,8 @@
         height: fit-content;
         position: sticky;
         top: 20px;
+        max-height: calc(100vh - 40px);
+        overflow-y: auto;
       }
 
       .log-panel {
@@ -68,6 +70,47 @@
         font-size: 12px;
         text-transform: uppercase;
         letter-spacing: 0.5px;
+      }
+
+      .journal-templates {
+        display: grid;
+        gap: 8px;
+        padding: 12px;
+        margin-bottom: 16px;
+        border: 1px solid #d6d8db;
+        border-radius: 6px;
+        background: #f8f9fa;
+      }
+
+      .journal-templates-title {
+        font-size: 11px;
+        font-weight: 700;
+        color: #666;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+      }
+
+      .journal-template-buttons {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+      }
+
+      .journal-template-buttons button {
+        padding: 7px 8px;
+        border: 1px solid #6f42c1;
+        border-radius: 4px;
+        background: white;
+        color: #5a32a3;
+        font-size: 11px;
+        font-weight: 700;
+      }
+
+      .journal-template-help {
+        margin: 0;
+        color: #666;
+        font-size: 11px;
+        line-height: 1.4;
       }
 
       .form-group-compact {
@@ -144,6 +187,9 @@
         cursor: pointer;
         transition: background 0.2s;
         letter-spacing: 0.5px;
+        position: sticky;
+        bottom: 0;
+        box-shadow: 0 -6px 12px rgba(255, 255, 255, 0.95);
       }
 
       .btn-post:hover:not(:disabled) {
@@ -289,6 +335,32 @@
         margin-bottom: 15px;
         color: #666;
       }
+
+      @media (max-width: 900px) {
+        .journal-container {
+          grid-template-columns: 1fr;
+          padding: 12px;
+        }
+
+        .entry-panel {
+          position: static;
+          max-height: none;
+          overflow-y: visible;
+        }
+
+        .log-header,
+        .log-entry {
+          grid-template-columns: 80px 70px 1fr;
+        }
+
+        .log-header span:nth-child(3),
+        .log-header span:nth-child(4),
+        .log-header span:nth-child(6),
+        .log-entry .log-account,
+        .log-entry > div:last-child {
+          display: none;
+        }
+      }
     </style>
   </head>
   <body class="journal-page">
@@ -328,6 +400,40 @@
           <strong>⚠ Manual Entry</strong>
           Journal entries directly affect accounting records and are permanent.
           Use only for corrections, reversals, and period-end adjustments.
+        </div>
+
+        <div class="journal-templates">
+          <div class="journal-templates-title">Owner advance tracking</div>
+          <div class="journal-template-buttons">
+            <button type="button" id="prepareOwnerAdvanceBtn">
+              1. Record Advance
+            </button>
+            <button type="button" id="prepareAdvanceOffsetBtn">
+              2. Clear Advance
+            </button>
+          </div>
+          <p class="journal-template-help">
+            Record the advance now. When rent is collected, post the rent
+            receipt normally, then use “Clear Advance” to settle the
+            receivable against the owner’s proceeds.
+          </p>
+        </div>
+
+        <div class="journal-templates">
+          <div class="journal-templates-title">Personal card payments</div>
+          <div class="journal-template-buttons">
+            <button type="button" id="prepareCardExpenseBtn">
+              1. Expense on Card
+            </button>
+            <button type="button" id="prepareCardReimburseBtn">
+              2. Reimburse Card
+            </button>
+          </div>
+          <p class="journal-template-help">
+            Record an expense you paid personally, then record the
+            reimbursement from the bank account you paid from. Trust funds may
+            only reimburse landlord (owner) expenses.
+          </p>
         </div>
 
         <div id="messageContainer"></div>

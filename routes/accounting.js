@@ -737,6 +737,114 @@ router.get("/accounts/:id/balance", async (req, res) => {
 });
 
 // ===================================================
+// BANK ACCOUNT ENDPOINTS
+// ===================================================
+
+/**
+ * GET /bank-accounts - Cash accounts with ledger balances, last reconciliation,
+ * and a trust funds summary
+ */
+router.get("/bank-accounts", async (req, res) => {
+  try {
+    const rows = await accountRepository.getBankAccountsWithBalances();
+    const num = (v) => (v === null || v === undefined ? null : parseFloat(v));
+
+    const accounts = rows.map((r) => ({
+      id: r.id,
+      name: r.name,
+      type: r.type,
+      ledger_balance: num(r.ledger_balance),
+      last_reconciliation: r.last_recon_id
+        ? {
+            id: r.last_recon_id,
+            statement_date: r.last_statement_date,
+            statement_balance: num(r.last_statement_balance),
+            ledger_balance: num(r.last_recon_ledger_balance),
+            difference: num(r.last_difference),
+          }
+        : null,
+    }));
+
+    const trustLedgerTotal = accounts
+      .filter((a) => a.type === "trust_cash")
+      .reduce((sum, a) => sum + a.ledger_balance, 0);
+    const depositsHeld = await accountRepository.getCreditBalanceByName(
+      "Security Deposit Liability",
+    );
+
+    res.json({
+      accounts,
+      trust_summary: {
+        trust_ledger_total: Math.round(trustLedgerTotal * 100) / 100,
+        security_deposits_held: Math.round(depositsHeld * 100) / 100,
+        other_trust_funds:
+          Math.round((trustLedgerTotal - depositsHeld) * 100) / 100,
+      },
+    });
+  } catch (error) {
+    console.error("Error fetching bank accounts:", error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+/**
+ * GET /bank-accounts/:id/reconciliations - Reconciliation history
+ */
+router.get("/bank-accounts/:id/reconciliations", async (req, res) => {
+  try {
+    const history = await accountRepository.getReconciliations(req.params.id);
+    res.json(history);
+  } catch (error) {
+    console.error("Error fetching reconciliations:", error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+/**
+ * POST /bank-accounts/:id/reconciliations - Compare a statement balance
+ * with the ledger balance as of the statement date and save the result
+ */
+router.post("/bank-accounts/:id/reconciliations", async (req, res) => {
+  try {
+    const { statement_date, notes } = req.body;
+    const statementBalance = parseFloat(req.body.statement_balance);
+
+    if (!statement_date || !/^\d{4}-\d{2}-\d{2}$/.test(statement_date)) {
+      return res.status(400).json({ error: "statement_date (YYYY-MM-DD) is required" });
+    }
+    if (!Number.isFinite(statementBalance)) {
+      return res.status(400).json({ error: "statement_balance must be a number" });
+    }
+
+    const account = await accountRepository.getById(req.params.id);
+    if (
+      !account ||
+      !["trust_cash", "operating_cash"].includes(account.type)
+    ) {
+      return res.status(404).json({ error: "Bank account not found" });
+    }
+
+    const ledgerBalance = await accountRepository.getDebitBalanceAsOf(
+      account.id,
+      statement_date,
+    );
+
+    const reconciliation = await accountRepository.createReconciliation({
+      account_id: account.id,
+      statement_date,
+      statement_balance: statementBalance,
+      ledger_balance: Math.round(ledgerBalance * 100) / 100,
+      notes: notes ? String(notes).slice(0, 500) : null,
+    });
+
+    res.status(201).json(reconciliation);
+  } catch (error) {
+    console.error("Error saving reconciliation:", error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// ===================================================
 // LEDGER ENDPOINTS
 // ===================================================
 
@@ -863,11 +971,11 @@ router.post("/rent/collect", async (req, res) => {
     }
 
     // Get required accounts upfront (outside transaction — read-only)
-    let trustAccount = await accountRepository.getByName("Trust Cash Account");
+    let trustAccount = await accountRepository.getDefaultTrust();
     if (!trustAccount) {
       return res
         .status(400)
-        .json({ error: "Trust Cash Account not found. Run seed script." });
+        .json({ error: "Trust account not found. Run seed script." });
     }
 
     let rentIncomeAccount = await accountRepository.getByName("Rent Income");
@@ -1025,11 +1133,11 @@ router.post("/expenses/owner", async (req, res) => {
         .json({ error: "Owner Expense Account not found. Run seed script." });
     }
 
-    let trustAccount = await accountRepository.getByName("Trust Cash Account");
+    let trustAccount = await accountRepository.getDefaultTrust();
     if (!trustAccount) {
       return res
         .status(400)
-        .json({ error: "Trust Cash Account not found. Run seed script." });
+        .json({ error: "Trust account not found. Run seed script." });
     }
 
     const entry = await ledgerService.postTransaction({
@@ -1092,11 +1200,11 @@ router.post("/distributions/owner", async (req, res) => {
         .json({ error: "Owner Equity Account not found. Run seed script." });
     }
 
-    let trustAccount = await accountRepository.getByName("Trust Cash Account");
+    let trustAccount = await accountRepository.getDefaultTrust();
     if (!trustAccount) {
       return res
         .status(400)
-        .json({ error: "Trust Cash Account not found. Run seed script." });
+        .json({ error: "Trust account not found. Run seed script." });
     }
 
     // Look up management fee account if providing an inline fee
@@ -1395,11 +1503,11 @@ router.post("/deposits/in", async (req, res) => {
   try {
     const { amount, property_id, tenant_id, owner_id, memo, date } = req.body;
 
-    let trustAccount = await accountRepository.getByName("Trust Cash Account");
+    let trustAccount = await accountRepository.getDefaultTrust();
     if (!trustAccount) {
       return res
         .status(400)
-        .json({ error: "Trust Cash Account not found. Run seed script." });
+        .json({ error: "Trust account not found. Run seed script." });
     }
 
     let depositLiabilityAccount = await accountRepository.getByName(
@@ -1446,11 +1554,11 @@ router.post("/deposits/out", async (req, res) => {
       });
     }
 
-    let trustAccount = await accountRepository.getByName("Trust Cash Account");
+    let trustAccount = await accountRepository.getDefaultTrust();
     if (!trustAccount) {
       return res
         .status(400)
-        .json({ error: "Trust Cash Account not found. Run seed script." });
+        .json({ error: "Trust account not found. Run seed script." });
     }
 
     const entry = await ledgerService.postTransaction({
@@ -2190,7 +2298,7 @@ router.post("/payments", async (req, res) => {
     }
 
     // Read-only account lookups (outside transaction), matching /rent/collect
-    let trustAccount = await accountRepository.getByName("Trust Cash Account");
+    let trustAccount = await accountRepository.getDefaultTrust();
     let incomeAccount = await accountRepository.getByName("Rent Income");
     if (
       invoice.description &&
@@ -2252,7 +2360,7 @@ router.post("/payments", async (req, res) => {
           );
         } else {
           console.warn(
-            "Trust Cash Account or income account not found for ledger posting",
+            "Trust account or income account not found for ledger posting",
           );
         }
 
@@ -2365,6 +2473,72 @@ router.put("/payments/:id/details", async (req, res) => {
     res.json(updated);
   } catch (error) {
     console.error("Error updating payment details:", error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+/**
+ * PUT /payments/:id/editor - Atomically update editable payment and invoice fields
+ */
+router.put("/payments/:id/editor", async (req, res) => {
+  try {
+    const existingPayment = await paymentRepository.getById(req.params.id);
+    if (!existingPayment) {
+      return res.status(404).json({ error: "Payment not found" });
+    }
+
+    const invoiceNumber = String(req.body.invoice_number || "").trim();
+    const paymentDate = String(req.body.payment_date || "").trim();
+    const amountPaid = Number(req.body.amount_paid);
+    const clean = (value) =>
+      value == null ? null : String(value).trim() || null;
+
+    if (!invoiceNumber) {
+      return res.status(400).json({ error: "Invoice number is required" });
+    }
+    if (!paymentDate) {
+      return res.status(400).json({ error: "Payment date is required" });
+    }
+    if (!Number.isFinite(amountPaid) || amountPaid <= 0) {
+      return res
+        .status(400)
+        .json({ error: "Amount paid must be greater than zero" });
+    }
+
+    const invoiceId = existingPayment.invoice_id;
+    await db.transaction(async (connection) => {
+      await db.queryInTransaction(
+        connection,
+        `UPDATE invoices
+         SET invoice_number = ?, description = ?, updated_at = NOW()
+         WHERE id = ?`,
+        [invoiceNumber, clean(req.body.invoice_type), invoiceId],
+      );
+      await db.queryInTransaction(
+        connection,
+        `UPDATE invoice_payments
+         SET payment_date = ?, amount_paid = ?, payment_method = ?,
+             reference_number = ?, notes = ?, updated_at = NOW()
+         WHERE id = ?`,
+        [
+          paymentDate,
+          amountPaid,
+          clean(req.body.payment_method),
+          clean(req.body.reference_number),
+          clean(req.body.notes),
+          req.params.id,
+        ],
+      );
+      await reconcileInvoiceStatusByBalance(invoiceId, connection);
+    });
+
+    const [payment, invoice] = await Promise.all([
+      paymentRepository.getById(req.params.id),
+      invoiceRepository.getById(invoiceId),
+    ]);
+    res.json({ payment, invoice });
+  } catch (error) {
+    console.error("Error updating invoice payment:", error);
     res.status(500).json({ error: error.message });
   }
 });

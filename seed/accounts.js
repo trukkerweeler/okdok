@@ -52,6 +52,18 @@ const seedAccounts = async () => {
         type: "liability",
         name: "Security Deposit Liability",
       },
+      {
+        owner_id: null,
+        property_id: null,
+        type: "asset",
+        name: "Owner Advance Receivable",
+      },
+      {
+        owner_id: null,
+        property_id: null,
+        type: "liability",
+        name: "Due to Owner (Personal Card)",
+      },
 
       // Equity Account
       {
@@ -83,8 +95,11 @@ const seedAccounts = async () => {
 
     for (const account of accountsToCreate) {
       try {
-        // Check if account already exists
-        const sql = "SELECT * FROM accounts WHERE name = ?";
+        // Check if account already exists (a renamed trust account counts)
+        const sql =
+          account.type === "trust_cash"
+            ? "SELECT * FROM accounts WHERE type = 'trust_cash' OR name = ?"
+            : "SELECT * FROM accounts WHERE name = ?";
         const results = await db.query(sql, [account.name]);
 
         if (results.length === 0) {
