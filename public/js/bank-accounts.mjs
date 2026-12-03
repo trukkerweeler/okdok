@@ -16,6 +16,8 @@ async function init() {
   document
     .getElementById("reconForm")
     .addEventListener("submit", submitReconciliation);
+  document.getElementById("sweepDate").value = todayString();
+  document.getElementById("sweepForm").addEventListener("submit", submitSweep);
   await loadAll();
 }
 
@@ -45,7 +47,8 @@ async function loadAll() {
     renderSummary(data.trust_summary);
     renderAccounts();
     populateReconAccounts();
-    await renderHistory();
+    populateSweepAccounts();
+    await Promise.all([renderHistory(), loadFeeStatus()]);
   } catch (error) {
     console.error("Error loading bank accounts:", error);
     showMessage(error.message, "error");
@@ -95,6 +98,73 @@ function populateReconAccounts() {
     .map((a) => `<option value="${a.id}">${escapeHtml(a.name)}</option>`)
     .join("");
   if (selected) select.value = selected;
+}
+
+function populateSweepAccounts() {
+  const select = document.getElementById("sweepAccount");
+  const selected = select.value;
+  select.innerHTML = bankAccounts
+    .filter((a) => a.type === "operating_cash")
+    .map((a) => `<option value="${a.id}">${escapeHtml(a.name)}</option>`)
+    .join("");
+  if (selected) select.value = selected;
+}
+
+async function loadFeeStatus() {
+  const response = await fetch(`${apiUrl}/accounting/fees/sweep-status`, {
+    credentials: "include",
+  });
+  if (!response.ok) throw new Error("Failed to load fee status");
+  const status = await response.json();
+
+  document.getElementById("feesEarned").textContent = money(status.fees_earned);
+  document.getElementById("feesSwept").textContent = money(status.fees_swept);
+  const inTrust = document.getElementById("feesInTrust");
+  inTrust.textContent = money(status.fees_in_trust);
+  inTrust.className = `value ${status.fees_in_trust > 0 ? "diff-bad" : "diff-ok"}`;
+
+  document.getElementById("feeTransitNote").textContent =
+    status.in_transit !== 0
+      ? `Warning: ${money(status.in_transit)} is stuck in Fee Transfer Clearing — a sweep entry is incomplete.`
+      : "";
+  document.getElementById("sweepAmount").value =
+    status.fees_in_trust > 0 ? status.fees_in_trust.toFixed(2) : "";
+}
+
+async function submitSweep(e) {
+  e.preventDefault();
+
+  const payload = {
+    operating_account_id: parseInt(
+      document.getElementById("sweepAccount").value,
+    ),
+    date: document.getElementById("sweepDate").value,
+    amount: parseFloat(document.getElementById("sweepAmount").value),
+    memo: document.getElementById("sweepMemo").value.trim(),
+  };
+
+  const button = document.getElementById("sweepBtn");
+  button.disabled = true;
+
+  try {
+    const response = await fetch(`${apiUrl}/accounting/fees/sweep`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+      credentials: "include",
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || "Failed to sweep fees");
+
+    showMessage(`Swept ${money(result.amount)} out of trust.`, "success");
+    document.getElementById("sweepMemo").value = "";
+    await loadAll();
+  } catch (error) {
+    console.error("Error sweeping fees:", error);
+    showMessage(error.message, "error");
+  } finally {
+    button.disabled = false;
+  }
 }
 
 async function renderHistory() {

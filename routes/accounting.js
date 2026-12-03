@@ -845,6 +845,102 @@ router.post("/bank-accounts/:id/reconciliations", async (req, res) => {
 });
 
 // ===================================================
+// FEE SWEEP ENDPOINTS
+// ===================================================
+
+/**
+ * GET /fees/sweep-status - Management fees earned vs. moved out of trust
+ */
+router.get("/fees/sweep-status", async (req, res) => {
+  try {
+    const totals = await accountRepository.getFeeSweepTotals();
+    const round = (v) => Math.round(v * 100) / 100;
+    res.json({
+      fees_earned: round(totals.earned),
+      fees_swept: round(totals.swept),
+      fees_in_trust: round(totals.earned - totals.swept),
+      in_transit: round(totals.in_transit),
+    });
+  } catch (error) {
+    console.error("Error fetching fee sweep status:", error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+/**
+ * POST /fees/sweep - Move earned fees out of trust to an operating account
+ * Entry 1: Debit Fee Transfer Clearing, Credit Trust
+ * Entry 2: Debit Operating account, Credit Fee Transfer Clearing
+ */
+router.post("/fees/sweep", async (req, res) => {
+  try {
+    const { operating_account_id, memo, date } = req.body;
+    const amount = Math.round(parseFloat(req.body.amount) * 100) / 100;
+
+    if (!Number.isFinite(amount) || amount <= 0) {
+      return res.status(400).json({ error: "Amount must be greater than zero" });
+    }
+    if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      return res.status(400).json({ error: "date (YYYY-MM-DD) is required" });
+    }
+
+    const operatingAccount = await accountRepository.getById(
+      operating_account_id,
+    );
+    if (!operatingAccount || operatingAccount.type !== "operating_cash") {
+      return res.status(400).json({ error: "Select an operating account" });
+    }
+
+    const trustAccount = await accountRepository.getDefaultTrust();
+    const clearingAccount = await accountRepository.getByName(
+      "Fee Transfer Clearing",
+    );
+    if (!trustAccount || !clearingAccount) {
+      return res.status(400).json({
+        error:
+          "Trust or Fee Transfer Clearing account not found. Run seed/add-fee-transfer-clearing.js.",
+      });
+    }
+
+    const totals = await accountRepository.getFeeSweepTotals();
+    const feesInTrust = Math.round((totals.earned - totals.swept) * 100) / 100;
+    if (amount > feesInTrust) {
+      return res.status(400).json({
+        error: `Only $${feesInTrust.toFixed(2)} of earned fees remain in trust`,
+      });
+    }
+
+    const baseMemo = memo && memo.trim() ? memo.trim() : "Management fee sweep";
+    const insertSql = `INSERT INTO ledger_entries
+      (date, debit_account_id, credit_account_id, amount, memo, created_at)
+      VALUES (?, ?, ?, ?, ?, NOW())`;
+
+    const ids = await db.transaction(async (connection) => {
+      const first = await db.queryInTransaction(connection, insertSql, [
+        date,
+        clearingAccount.id,
+        trustAccount.id,
+        amount,
+        `${baseMemo} (trust to clearing)`,
+      ]);
+      const second = await db.queryInTransaction(connection, insertSql, [
+        date,
+        operatingAccount.id,
+        clearingAccount.id,
+        amount,
+        `${baseMemo} (clearing to ${operatingAccount.name})`,
+      ]);
+      return [first.insertId, second.insertId];
+    });
+
+    res.status(201).json({ amount, ledger_ids: ids });
+  } catch (error) {
+    console.error("Error sweeping fees:", error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// ===================================================
 // LEDGER ENDPOINTS
 // ===================================================
 
@@ -3491,6 +3587,76 @@ router.delete("/receipts/:receipt_id", async (req, res) => {
     res.status(204).send();
   } catch (error) {
     console.error("Error deleting receipt:", error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// ===================================================
+// OWNER DISTRIBUTIONS REPORT ENDPOINT
+// ===================================================
+
+/**
+ * GET /reports/owner-distributions - Owner distributions within a date range
+ * @query start_date - Start date (YYYY-MM-DD), optional
+ * @query end_date - End date (YYYY-MM-DD), optional
+ * @query owner_id - Limit to a single owner, optional
+ */
+router.get("/reports/owner-distributions", async (req, res) => {
+  try {
+    const { start_date, end_date, owner_id } = req.query;
+    const conditions = ["le.distribution_id = le.id"];
+    const params = [];
+
+    if (start_date) {
+      conditions.push("le.date >= ?");
+      params.push(start_date);
+    }
+    if (end_date) {
+      conditions.push("le.date <= ?");
+      params.push(end_date);
+    }
+    if (owner_id) {
+      conditions.push("le.owner_id = ?");
+      params.push(owner_id);
+    }
+
+    const distributions = await db.query(
+      `SELECT
+        le.id,
+        DATE_FORMAT(le.date, '%Y-%m-%d') AS date,
+        le.amount AS paid_amount,
+        COALESCE((SELECT SUM(de.amount) FROM distribution_expenses de
+                  WHERE de.distribution_id = le.id), 0) AS expenses_total,
+        COALESCE((SELECT SUM(df.amount) FROM distribution_fees df
+                  WHERE df.distribution_id = le.id), 0) AS fees_total,
+        le.owner_id,
+        o.name AS owner_name,
+        le.property_id,
+        le.memo
+      FROM ledger_entries le
+      LEFT JOIN owners o ON le.owner_id = o.id
+      WHERE ${conditions.join(" AND ")}
+      ORDER BY le.date ASC, le.id ASC`,
+      params,
+    );
+
+    // Gross = cash paid + reimbursed expenses + management fees.
+    // Net = gross less reimbursed expenses (management fees are not deducted).
+    const report = distributions.map((d) => {
+      const paidCents = Math.round(parseFloat(d.paid_amount) * 100);
+      const expensesCents = Math.round(parseFloat(d.expenses_total) * 100);
+      const feesCents = Math.round(parseFloat(d.fees_total) * 100);
+      const grossCents = paidCents + expensesCents + feesCents;
+      return {
+        ...d,
+        gross_amount: grossCents / 100,
+        net_amount: (grossCents - expensesCents) / 100,
+      };
+    });
+
+    res.json(report);
+  } catch (error) {
+    console.error("Error fetching owner distributions report:", error);
     res.status(500).json({ error: error.message });
   }
 });

@@ -124,6 +124,35 @@ const accountRepository = {
   },
 
   /**
+   * Management fees earned vs. swept out of trust through the clearing account.
+   * earned = net credits to Management Fee Income; swept = debits to the
+   * clearing account that were funded from a trust account.
+   */
+  getFeeSweepTotals: async () => {
+    const sql = `
+      SELECT
+        (SELECT COALESCE(SUM(CASE WHEN l.credit_account_id = a.id THEN l.amount ELSE -l.amount END), 0)
+           FROM accounts a JOIN ledger_entries l
+             ON l.credit_account_id = a.id OR l.debit_account_id = a.id
+          WHERE a.name = 'Management Fee Income') AS earned,
+        (SELECT COALESCE(SUM(l.amount), 0)
+           FROM accounts c
+           JOIN ledger_entries l ON l.debit_account_id = c.id
+           JOIN accounts t ON t.id = l.credit_account_id AND t.type = 'trust_cash'
+          WHERE c.name = 'Fee Transfer Clearing') AS swept,
+        (SELECT COALESCE(SUM(CASE WHEN l.debit_account_id = c.id THEN l.amount ELSE -l.amount END), 0)
+           FROM accounts c JOIN ledger_entries l
+             ON l.credit_account_id = c.id OR l.debit_account_id = c.id
+          WHERE c.name = 'Fee Transfer Clearing') AS in_transit`;
+    const results = await db.query(sql);
+    return {
+      earned: parseFloat(results[0].earned) || 0,
+      swept: parseFloat(results[0].swept) || 0,
+      in_transit: parseFloat(results[0].in_transit) || 0,
+    };
+  },
+
+  /**
    * Save a bank reconciliation
    */
   createReconciliation: async ({

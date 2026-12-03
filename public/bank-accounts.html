@@ -242,6 +242,68 @@
       </div>
 
       <div class="panel">
+        <h5>Management fees in trust</h5>
+        <div class="trust-summary">
+          <div class="summary-card">
+            <div class="label">Fees earned</div>
+            <div class="value" id="feesEarned">—</div>
+          </div>
+          <div class="summary-card">
+            <div class="label">Moved out of trust</div>
+            <div class="value" id="feesSwept">—</div>
+          </div>
+          <div class="summary-card">
+            <div class="label">Still in trust</div>
+            <div class="value" id="feesInTrust">—</div>
+          </div>
+        </div>
+        <div id="feeTransitNote" class="help-text"></div>
+        <form id="sweepForm" class="recon-form" style="margin-top: 14px">
+          <div>
+            <label for="sweepAccount">Move to</label>
+            <select id="sweepAccount" class="form-select" required></select>
+          </div>
+          <div>
+            <label for="sweepDate">Date</label>
+            <input type="date" id="sweepDate" class="form-control" required />
+          </div>
+          <div>
+            <label for="sweepAmount">Amount</label>
+            <input
+              type="number"
+              id="sweepAmount"
+              class="form-control"
+              step="0.01"
+              min="0.01"
+              placeholder="0.00"
+              required
+              autocomplete="off"
+            />
+          </div>
+          <div>
+            <label for="sweepMemo">Memo</label>
+            <input
+              type="text"
+              id="sweepMemo"
+              class="form-control"
+              maxlength="200"
+              placeholder="Management fee sweep"
+            />
+          </div>
+          <button type="submit" class="btn btn-primary" id="sweepBtn">
+            Sweep
+          </button>
+        </form>
+        <p class="help-text">
+          Fees are earned when rent is collected, but the cash stays in trust
+          until you move it. A sweep records the transfer through the Fee
+          Transfer Clearing account (trust → clearing → operating). Only post
+          it after the bank transfer has been made, and reconcile both
+          accounts to the statements.
+        </p>
+      </div>
+
+      <div class="panel">
         <h5>Accounts</h5>
         <div style="overflow-x: auto">
           <table class="bank-table">

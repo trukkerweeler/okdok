@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Reports landing page." />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Abel&family=Tapestry&display=swap"
+    />
+    <link rel="stylesheet" href="/css/styles.css" />
+    <link rel="icon" href="images/okdok.png" />
+    <title>Reports</title>
+    <style>
+      .reports-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+        gap: 1.5rem;
+        padding: 1rem 0;
+      }
+
+      .report-card {
+        display: flex;
+        flex-direction: column;
+        background: #fff;
+        border: 1px solid #e0e0e0;
+        border-radius: 8px;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        overflow: hidden;
+        transition:
+          transform 0.2s ease,
+          box-shadow 0.2s ease;
+      }
+
+      .report-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 8px rgba(0, 0, 0, 0.15);
+      }
+
+      .report-card h2 {
+        margin: 0;
+        padding: 1rem;
+        font-size: 1.1rem;
+        color: #fff;
+        background: linear-gradient(135deg, #2c3e50 0%, #3498db 100%);
+      }
+
+      .report-card p {
+        flex: 1;
+        margin: 0;
+        padding: 1rem;
+        color: #666;
+        line-height: 1.4;
+      }
+
+      .report-card a {
+        padding: 0.75rem 1rem;
+        background: #f8f9fa;
+        border-top: 1px solid #e0e0e0;
+        font-weight: 600;
+        text-decoration: none;
+      }
+    </style>
+  </head>
+  <body>
+    <header id="header"></header>
+    <div
+      class="recordsaddrecordheading d-flex align-items-center justify-content-between my-3"
+    >
+      <h1 class="h3 mb-0">Reports</h1>
+    </div>
+    <main class="container my-4">
+      <section class="reports-grid" aria-label="Available reports">
+        <article class="report-card">
+          <h2>Owner Distributions</h2>
+          <p>
+            Monthly distributions paid to owners shown as a trend line. Hover
+            over a data point to see the amount.
+          </p>
+          <a href="/owner-distributions-report.html">Open report &rarr;</a>
+        </article>
+        <article class="report-card">
+          <h2>Tenant Monthly Payment Report</h2>
+          <p>
+            Payment receipt statement for a tenant and rent period, suitable
+            for printing or saving as PDF.
+          </p>
+          <a href="/tenant-monthly-report.html">Open report &rarr;</a>
+        </article>
+        <article class="report-card">
+          <h2>PM Income Summary</h2>
+          <p>
+            Management fees collected versus PM operating expenses and
+            mileage.
+          </p>
+          <a href="/pm-income.html">Open report &rarr;</a>
+        </article>
+      </section>
+    </main>
+    <footer id="footer"></footer>
+    <script type="module" src="/js/reports.mjs"></script>
+  </body>
+</html>
