@@ -37,6 +37,7 @@ function setupListeners() {
   document.getElementById("expenseForm").addEventListener("submit", submitExpense);
   document.getElementById("refreshBtn").addEventListener("click", loadExpenses);
   document.getElementById("propertyFilter").addEventListener("change", render);
+  document.getElementById("payeeFilter").addEventListener("change", render);
   document.getElementById("statusFilter").addEventListener("change", render);
 }
 
@@ -50,10 +51,29 @@ function populateVendors() {
   document.getElementById("vendor").insertAdjacentHTML("beforeend", vendors.map((vendor) => `<option value="${vendor.id}">${escapeHtml(vendor.name)}</option>`).join(""));
 }
 
+function populatePayeeFilter() {
+  const select = document.getElementById("payeeFilter");
+  const selectedPayee = select.value;
+  const payees = [...new Map(
+    expenses
+      .filter((expense) => expense.vendor_id)
+      .map((expense) => [
+        String(expense.vendor_id),
+        expense.vendor_name || vendors.find((vendor) => String(vendor.id) === String(expense.vendor_id))?.name || "Unknown payee",
+      ]),
+  )].sort(([, firstName], [, secondName]) => firstName.localeCompare(secondName));
+
+  select.innerHTML = `<option value="">All payees</option>${payees
+    .map(([id, name]) => `<option value="${escapeHtml(id)}">${escapeHtml(name)}</option>`)
+    .join("")}`;
+  if (payees.some(([id]) => id === selectedPayee)) select.value = selectedPayee;
+}
+
 async function loadExpenses() {
   const response = await fetch(expensesUrl, { credentials: "include" });
   if (!response.ok) throw new Error("Could not load landlord expenses");
   expenses = await response.json();
+  populatePayeeFilter();
   render();
 }
 
@@ -105,18 +125,25 @@ async function submitExpense(event) {
 
 function render() {
   const propertyFilter = document.getElementById("propertyFilter").value;
+  const payeeFilter = document.getElementById("payeeFilter").value;
   const statusFilter = document.getElementById("statusFilter").value;
-  const filtered = expenses.filter((expense) => {
+  const scopeFiltered = expenses.filter((expense) => {
     const matchesProperty = !propertyFilter || String(expense.property_id) === propertyFilter;
+    const matchesPayee = !payeeFilter || String(expense.vendor_id) === payeeFilter;
+    return matchesProperty && matchesPayee;
+  });
+  const filtered = scopeFiltered.filter((expense) => {
     const status = expense.reimbursement_status || "unreimbursed";
-    return matchesProperty && (!statusFilter || status === statusFilter);
+    return !statusFilter
+      || status === statusFilter
+      || (statusFilter === "unreimbursed" && status === "partially_reimbursed");
   });
 
-  const pending = expenses.filter((expense) => !expense.reimbursement_status || expense.reimbursement_status === "unreimbursed");
-  const reimbursed = expenses.filter((expense) => expense.reimbursement_status === "reimbursed");
+  const pending = scopeFiltered.filter(isPending);
+  const reimbursed = scopeFiltered.filter((expense) => expense.reimbursement_status === "reimbursed");
   setText("pendingTotal", formatMoney(sum(pending)));
   setText("reimbursedTotal", formatMoney(sum(reimbursed)));
-  setText("allTotal", formatMoney(sum(expenses)));
+  setText("allTotal", formatMoney(sum(scopeFiltered)));
 
   const log = document.getElementById("expenseLog");
   if (filtered.length === 0) {
@@ -133,6 +160,12 @@ function render() {
       <div><span class="status ${status === "reimbursed" ? "status-reimbursed" : "status-pending"}">${status === "reimbursed" ? "Reimbursed" : "Pending"}</span></div>
     </div>`;
   }).join("");
+}
+
+function isPending(expense) {
+  return !expense.reimbursement_status
+    || expense.reimbursement_status === "unreimbursed"
+    || expense.reimbursement_status === "partially_reimbursed";
 }
 
 function sum(items) { return items.reduce((total, item) => total + (Number.parseFloat(item.amount) || 0), 0); }
