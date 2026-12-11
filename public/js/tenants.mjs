@@ -195,7 +195,11 @@ function displayTenants() {
 
       return `
     <tr>
-      <td>${escapeHtml(tenant.name)}</td>
+      <td>
+        <a href="/tenant-communications.html?tenant_id=${tenant.id}" class="fw-semibold">
+          ${escapeHtml(tenant.name)}
+        </a>
+      </td>
       <td>${tenant.email ? escapeHtml(tenant.email) : "—"}</td>
       <td>${tenant.phone ? escapeHtml(tenant.phone) : "—"}</td>
       <td>${escapeHtml(propertyName)}</td>

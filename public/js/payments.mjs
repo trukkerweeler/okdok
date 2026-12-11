@@ -408,17 +408,7 @@ function displayPayments() {
     return;
   }
 
-  // Calculate balance for each payment's invoice
-  const paymentsByInvoice = {};
-  filteredPayments.forEach((p) => {
-    if (!paymentsByInvoice[p.invoice_id]) {
-      paymentsByInvoice[p.invoice_id] = {
-        total: 0,
-        invoiceAmount: p.invoice_amount,
-      };
-    }
-    paymentsByInvoice[p.invoice_id].total += parseFloat(p.amount_paid);
-  });
+  const paidByInvoice = getPaidByInvoice();
 
   tbody.innerHTML = filteredPayments
     .map((payment) => {
@@ -426,8 +416,9 @@ function displayPayments() {
       const amountDue = formatCurrency(payment.invoice_amount);
       const paymentDate = formatDate(payment.payment_date);
 
-      const invoiceData = paymentsByInvoice[payment.invoice_id];
-      const balance = parseFloat(payment.invoice_amount) - invoiceData.total;
+      const balance =
+        parseFloat(payment.invoice_amount) -
+        (paidByInvoice[payment.invoice_id] || 0);
       const balanceCurrency = formatCurrency(Math.max(0, balance));
 
       const attachments = attachmentCount(payment.id);
@@ -457,7 +448,7 @@ function displayPayments() {
             <div>${escapeHtml(payment.payment_method || "—")}</div>
             ${reference}
           </td>
-          <td>
+          <td class="no-print">
             <div class="btn-group btn-group-sm" role="group">
               ${attachmentsButton}
               <button class="btn btn-sm btn-danger delete-btn" data-id="${payment.id}" title="Delete Payment">🗑️</button>
@@ -516,34 +507,44 @@ function updateSummary(paymentsForSummary = getFilteredPayments()) {
     0,
   );
 
-  // Calculate outstanding balance by invoice
+  // Outstanding balance is for the invoices in the filtered records, using
+  // every payment on each invoice (not only those inside the filter).
+  const paidByInvoice = getPaidByInvoice();
   const invoiceTotals = {};
   paymentsForSummary.forEach((p) => {
     if (!invoiceTotals[p.invoice_id]) {
       invoiceTotals[p.invoice_id] = {
         invoiceAmount: parseFloat(p.invoice_amount),
-        totalPaid: 0,
+        totalPaid: paidByInvoice[p.invoice_id] || 0,
       };
     }
-    invoiceTotals[p.invoice_id].totalPaid += parseFloat(p.amount_paid);
   });
 
-  // Add invoices with no payments in the filtered payment list. An invoice can
-  // still be outstanding even when it has no payment record yet.
-  invoices
-    .filter(
-      (inv) =>
-        inv.status !== "cancelled" &&
-        matchesInvoiceDateFilter(inv),
-    )
-    .forEach((inv) => {
-      if (!invoiceTotals[inv.id]) {
+  // Add open invoices with no payment records yet that match the filters.
+  // A payment method filter cannot apply to an invoice without payments.
+  const method = document.getElementById("paymentMethodFilter")?.value || "";
+  if (!method) {
+    invoices
+      .filter(
+        (inv) =>
+          inv.status !== "cancelled" &&
+          !invoiceTotals[inv.id] &&
+          !paidByInvoice[inv.id] &&
+          matchesInvoiceDateFilter(inv) &&
+          matchesSearch([
+            inv.invoice_number,
+            inv.tenant_name,
+            inv.property_address,
+            inv.owner_name,
+          ]),
+      )
+      .forEach((inv) => {
         invoiceTotals[inv.id] = {
           invoiceAmount: parseFloat(inv.amount),
           totalPaid: 0,
         };
-      }
-    });
+      });
+  }
 
   let totalBalance = 0;
   Object.values(invoiceTotals).forEach((inv) => {
@@ -621,23 +622,38 @@ function matchesInvoiceDateFilter(invoice) {
   ].some((dateValue) => matchesDateFilter(dateValue));
 }
 
-function getFilteredPayments() {
-  const method = document.getElementById("paymentMethodFilter")?.value || "";
+function matchesSearch(values) {
   const search = (document.getElementById("paymentSearch")?.value || "")
     .trim()
     .toLowerCase();
+  if (!search) return true;
+  return values.some((value) =>
+    String(value || "").toLowerCase().includes(search),
+  );
+}
+
+// Total paid per invoice across all payments, regardless of the active filters.
+function getPaidByInvoice() {
+  const paid = {};
+  payments.forEach((p) => {
+    paid[p.invoice_id] = (paid[p.invoice_id] || 0) + parseFloat(p.amount_paid);
+  });
+  return paid;
+}
+
+function getFilteredPayments() {
+  const method = document.getElementById("paymentMethodFilter")?.value || "";
 
   return payments.filter((payment) => {
     if (!matchesDateFilter(payment.payment_date)) return false;
     if (method && payment.payment_method !== method) return false;
-    if (!search) return true;
-    return [
+    return matchesSearch([
       payment.invoice_number,
       payment.tenant_name,
       payment.property_address,
       payment.owner_name,
       payment.reference_number,
-    ].some((value) => String(value || "").toLowerCase().includes(search));
+    ]);
   });
 }
 
@@ -659,10 +675,9 @@ function exportPaymentsToCSV() {
     "Method",
     "Reference",
   ];
+  const paidByInvoice = getPaidByInvoice();
   const rows = filteredPayments.map((payment) => {
-    const invoiceData = filteredPayments
-      .filter((item) => item.invoice_id === payment.invoice_id)
-      .reduce((total, item) => total + Number(item.amount_paid || 0), 0);
+    const invoiceData = paidByInvoice[payment.invoice_id] || 0;
     return [
       payment.invoice_number,
       payment.property_address,

@@ -714,7 +714,7 @@ function displayInvoices() {
           <td>${formatRentPeriod(invoice.rent_period)}</td>
           <td>${dueDate}</td>
           <td><span class="badge ${statusBadgeClass}">${escapeHtml(invoice.status)}</span>${partialBadge}</td>
-          <td>
+          <td class="no-print">
             <button class="btn btn-sm btn-info print-btn" data-id="${invoice.id}" title="Print Invoice">🖨️</button>
             <button class="btn btn-sm btn-danger delete-btn" data-id="${invoice.id}" title="Delete Invoice">🗑️</button>
           </td>
